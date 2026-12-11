@@ -1,12 +1,17 @@
 import axios from 'axios';
 
-const API_BASE_URL =
-  process.env.REACT_APP_API_URL || 'http://localhost:5000/api';
+const normalizeApiUrl = (rawUrl) => {
+  const base = (rawUrl || 'http://localhost:5000/api').trim().replace(/\/+$/, '');
+  return base.endsWith('/api') ? base : `${base}/api`;
+};
+
+const API_BASE_URL = normalizeApiUrl(process.env.REACT_APP_API_URL);
 
 const TOKEN_KEY = 'buscare_token';
 
 const api = axios.create({
   baseURL: API_BASE_URL,
+  timeout: 60000,
   withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
@@ -40,6 +45,15 @@ api.interceptors.response.use(
 export const extractErrorMessage = (error, fallback = 'Something went wrong. Please try again.') => {
   if (error?.response?.data?.message) {
     return error.response.data.message;
+  }
+  if (error?.code === 'ERR_NETWORK' || error?.message === 'Network Error') {
+    const isHosted =
+      typeof window !== 'undefined' &&
+      !['localhost', '127.0.0.1'].includes(window.location.hostname);
+    if (isHosted && API_BASE_URL.includes('localhost')) {
+      return 'API URL is still pointing to localhost. Set REACT_APP_API_URL in Vercel and redeploy.';
+    }
+    return `Unable to reach backend API (${API_BASE_URL}). Verify Render service status and CORS FRONTEND_URL.`;
   }
   if (error?.message) {
     return error.message;
