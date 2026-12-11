@@ -1,5 +1,6 @@
 require('dotenv').config();
 
+const crypto = require('crypto');
 const { connectDB, disconnectDB } = require('./config/db');
 const User = require('./models/User');
 const FAQ = require('./models/FAQ');
@@ -72,6 +73,9 @@ const DEFAULT_FAQS = [
   },
 ];
 
+const resolveSeedCredential = (envKey) =>
+  process.env[envKey] || crypto.randomBytes(12).toString('base64url');
+
 const seed = async () => {
   await connectDB();
 
@@ -79,21 +83,21 @@ const seed = async () => {
     {
       name: 'BusCare Admin',
       email: 'admin@buscare.ai',
-      password: process.env.SEED_ADMIN_PASSWORD || 'Admin@1234',
+      password: resolveSeedCredential('SEED_ADMIN_PASSWORD'),
       role: 'admin',
       phone: '+91-9000000001',
     },
     {
       name: 'Priya Support Agent',
       email: 'agent@buscare.ai',
-      password: process.env.SEED_AGENT_PASSWORD || 'Agent@1234',
+      password: resolveSeedCredential('SEED_AGENT_PASSWORD'),
       role: 'agent',
       phone: '+91-9000000002',
     },
     {
       name: 'Arul Passenger',
       email: 'customer@buscare.ai',
-      password: process.env.SEED_CUSTOMER_PASSWORD || 'Customer@1234',
+      password: resolveSeedCredential('SEED_CUSTOMER_PASSWORD'),
       role: 'customer',
       phone: '+91-9000000003',
     },

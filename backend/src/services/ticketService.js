@@ -1,4 +1,10 @@
+const mongoose = require('mongoose');
 const Ticket = require('../models/Ticket');
+const {
+  TICKET_CATEGORIES,
+  TICKET_PRIORITIES,
+  TICKET_STATUSES,
+} = Ticket;
 const Message = require('../models/Message');
 const User = require('../models/User');
 const cacheService = require('./cacheService');
@@ -8,7 +14,7 @@ const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const buildListCacheKey = (user, query) => {
   const normalized = Object.keys(query || {})
-    .sort()
+    .sort((a, b) => a.localeCompare(b))
     .reduce((acc, k) => {
       if (query[k] !== undefined && query[k] !== '') {
         acc[k] = String(query[k]);
@@ -106,15 +112,25 @@ const getTickets = async (user, query = {}) => {
         // Agents see tickets assigned to them or unassigned queue
         filter.$or = [{ assignedAgent: user._id }, { assignedAgent: null }];
       }
-    } else if (user.role === 'admin' && query.assignedAgent) {
-      filter.assignedAgent = query.assignedAgent === 'unassigned' ? null : query.assignedAgent;
+    } else if (user.role === 'admin' && typeof query.assignedAgent === 'string' && query.assignedAgent) {
+      if (query.assignedAgent === 'unassigned') {
+        filter.assignedAgent = null;
+      } else if (mongoose.Types.ObjectId.isValid(query.assignedAgent)) {
+        filter.assignedAgent = new mongoose.Types.ObjectId(query.assignedAgent);
+      }
     }
 
-    if (query.category) filter.category = query.category;
-    if (query.status) filter.status = query.status;
-    if (query.priority) filter.priority = query.priority;
+    if (typeof query.category === 'string' && TICKET_CATEGORIES.includes(query.category)) {
+      filter.category = query.category;
+    }
+    if (typeof query.status === 'string' && TICKET_STATUSES.includes(query.status)) {
+      filter.status = query.status;
+    }
+    if (typeof query.priority === 'string' && TICKET_PRIORITIES.includes(query.priority)) {
+      filter.priority = query.priority;
+    }
 
-    if (query.search) {
+    if (typeof query.search === 'string' && query.search.trim()) {
       const safe = escapeRegex(query.search.trim());
       const searchConditions = [
         { ticketNumber: { $regex: safe, $options: 'i' } },
@@ -129,15 +145,23 @@ const getTickets = async (user, query = {}) => {
       }
     }
 
-    if (query.dateFrom || query.dateTo) {
-      filter.createdAt = {};
-      if (query.dateFrom) {
-        filter.createdAt.$gte = new Date(query.dateFrom);
+    if (typeof query.dateFrom === 'string' || typeof query.dateTo === 'string') {
+      const dateRange = {};
+      if (typeof query.dateFrom === 'string' && query.dateFrom) {
+        const start = new Date(query.dateFrom);
+        if (!Number.isNaN(start.getTime())) {
+          dateRange.$gte = start;
+        }
       }
-      if (query.dateTo) {
+      if (typeof query.dateTo === 'string' && query.dateTo) {
         const end = new Date(query.dateTo);
-        end.setHours(23, 59, 59, 999);
-        filter.createdAt.$lte = end;
+        if (!Number.isNaN(end.getTime())) {
+          end.setHours(23, 59, 59, 999);
+          dateRange.$lte = end;
+        }
+      }
+      if (Object.keys(dateRange).length > 0) {
+        filter.createdAt = dateRange;
       }
     }
 

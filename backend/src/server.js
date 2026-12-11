@@ -45,4 +45,7 @@ const gracefulShutdown = async (signal) => {
 process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
 process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 
-startServer();
+startServer().catch((err) => {
+  logger.error('Failed to start server', err.message);
+  process.exit(1);
+});

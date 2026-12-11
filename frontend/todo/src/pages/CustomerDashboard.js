@@ -17,7 +17,7 @@ const CustomerDashboard = () => {
 
   useEffect(() => {
     let active = true;
-    Promise.allSettled([
+    void Promise.allSettled([
       ticketService.getTickets({ limit: 5 }),
       bookingService.getBookings({ limit: 10 }),
       ticketService.getTicketStats(),
@@ -28,6 +28,7 @@ const CustomerDashboard = () => {
         setBookings(bookingResult.status === 'fulfilled' ? bookingResult.value.bookings || [] : []);
         setStats(statsResult.status === 'fulfilled' ? statsResult.value.stats : null);
       })
+      .catch(() => {})
       .finally(() => active && setLoading(false));
     return () => { active = false; };
   }, []);

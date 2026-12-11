@@ -85,7 +85,7 @@ const ChatWindow = ({ bookings = [], compact = false }) => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    sendQuestion(input);
+    void sendQuestion(input);
   };
 
   const handleClear = () => {
@@ -159,7 +159,9 @@ const ChatWindow = ({ bookings = [], compact = false }) => {
               key={q}
               type="button"
               disabled={sending}
-              onClick={() => sendQuestion(q)}
+              onClick={() => {
+                void sendQuestion(q);
+              }}
               className="shrink-0 text-xs px-3 py-1 rounded-full bg-white border border-slate-200 text-slate-700 hover:border-blue-400 hover:text-blue-700 transition disabled:opacity-50"
             >
               {q}

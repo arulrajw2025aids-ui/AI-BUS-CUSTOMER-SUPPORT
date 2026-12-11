@@ -283,7 +283,7 @@ const TicketDetailPage = () => {
             {/* Reply Box */}
             <form onSubmit={handleSendReply} className="mt-6 pt-6 border-t border-slate-200 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <label className="text-sm font-semibold text-slate-800">
+                <label htmlFor="ticket-reply-input" className="text-sm font-semibold text-slate-800">
                   Add a reply
                 </label>
                 {isStaff && (
@@ -311,6 +311,7 @@ const TicketDetailPage = () => {
               )}
 
               <textarea
+                id="ticket-reply-input"
                 rows={4}
                 required
                 value={replyText}
