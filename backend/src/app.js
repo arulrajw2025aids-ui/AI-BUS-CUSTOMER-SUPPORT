@@ -80,6 +80,23 @@ app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 app.use(cookieParser());
 app.use(mongoSanitize());
 
+// Support API calls even if a client omits the /api prefix (e.g. POST /auth/register)
+const API_ROOT_PREFIXES = ['/auth', '/tickets', '/ai', '/faqs', '/bookings', '/users', '/cache', '/health'];
+app.use((req, _res, next) => {
+  if (
+    !req.url.startsWith('/api') &&
+    API_ROOT_PREFIXES.some(
+      (prefix) =>
+        req.url === prefix ||
+        req.url.startsWith(`${prefix}/`) ||
+        req.url.startsWith(`${prefix}?`)
+    )
+  ) {
+    req.url = `/api${req.url}`;
+  }
+  next();
+});
+
 app.get(['/', '/api'], (_req, res) => {
   res.status(200).json({
     success: true,
