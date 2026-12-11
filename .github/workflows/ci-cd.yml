@@ -89,16 +89,24 @@ jobs:
             echo "RENDER_DEPLOY_HOOK_URL secret not set; skipping Render deploy."
           fi
 
-      - name: Deploy Frontend to Vercel
-        working-directory: frontend/todo
+      - name: Check Vercel deployment secret
+        id: deploy_flags
         env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          VERCEL_TOKEN_VALUE: ${{ secrets.VERCEL_TOKEN }}
         run: |
-          if [ -n "$VERCEL_TOKEN" ]; then
-            npm install --global --ignore-scripts vercel@41
-            vercel --prod --token="$VERCEL_TOKEN"
+          if [ -n "$VERCEL_TOKEN_VALUE" ]; then
+            echo "vercel=true" >> "$GITHUB_OUTPUT"
           else
+            echo "vercel=false" >> "$GITHUB_OUTPUT"
             echo "VERCEL_TOKEN secret not set; skipping Vercel deploy."
           fi
+
+      - name: Deploy Frontend to Vercel
+        if: steps.deploy_flags.outputs.vercel == 'true'
+        uses: amondnet/vercel-action@de09aeac2ace6599ec9b11ef87558759a496bac4 # v42.3.0
+        with:
+          vercel-token: ${{ secrets.VERCEL_TOKEN }}
+          vercel-org-id: ${{ secrets.VERCEL_ORG_ID }}
+          vercel-project-id: ${{ secrets.VERCEL_PROJECT_ID }}
+          working-directory: ./frontend/todo
+          vercel-args: '--prod'

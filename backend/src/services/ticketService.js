@@ -10,8 +10,6 @@ const User = require('../models/User');
 const cacheService = require('./cacheService');
 const ApiError = require('../utils/ApiError');
 
-const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
 const buildListCacheKey = (user, query) => {
   const normalized = Object.keys(query || {})
     .sort((a, b) => a.localeCompare(b))
@@ -120,44 +118,36 @@ const getTickets = async (user, query = {}) => {
       }
     }
 
-    if (typeof query.category === 'string' && TICKET_CATEGORIES.includes(query.category)) {
-      filter.category = query.category;
+    if (typeof query.category === 'string') {
+      const matchedCategory = TICKET_CATEGORIES.find((c) => c === query.category);
+      if (matchedCategory) filter.category = matchedCategory;
     }
-    if (typeof query.status === 'string' && TICKET_STATUSES.includes(query.status)) {
-      filter.status = query.status;
+    if (typeof query.status === 'string') {
+      const matchedStatus = TICKET_STATUSES.find((s) => s === query.status);
+      if (matchedStatus) filter.status = matchedStatus;
     }
-    if (typeof query.priority === 'string' && TICKET_PRIORITIES.includes(query.priority)) {
-      filter.priority = query.priority;
+    if (typeof query.priority === 'string') {
+      const matchedPriority = TICKET_PRIORITIES.find((p) => p === query.priority);
+      if (matchedPriority) filter.priority = matchedPriority;
     }
 
-    if (typeof query.search === 'string' && query.search.trim()) {
-      const safe = escapeRegex(query.search.trim());
-      const searchConditions = [
-        { ticketNumber: { $regex: safe, $options: 'i' } },
-        { title: { $regex: safe, $options: 'i' } },
-        { bookingId: { $regex: safe, $options: 'i' } },
-      ];
-      if (filter.$or) {
-        filter.$and = [{ $or: filter.$or }, { $or: searchConditions }];
-        delete filter.$or;
-      } else {
-        filter.$or = searchConditions;
-      }
-    }
+    const searchTerm =
+      typeof query.search === 'string' ? query.search.trim().toLowerCase() : '';
 
     if (typeof query.dateFrom === 'string' || typeof query.dateTo === 'string') {
       const dateRange = {};
       if (typeof query.dateFrom === 'string' && query.dateFrom) {
-        const start = new Date(query.dateFrom);
-        if (!Number.isNaN(start.getTime())) {
-          dateRange.$gte = start;
+        const startMs = Date.parse(query.dateFrom);
+        if (!Number.isNaN(startMs)) {
+          dateRange.$gte = new Date(startMs);
         }
       }
       if (typeof query.dateTo === 'string' && query.dateTo) {
-        const end = new Date(query.dateTo);
-        if (!Number.isNaN(end.getTime())) {
-          end.setHours(23, 59, 59, 999);
-          dateRange.$lte = end;
+        const endMs = Date.parse(query.dateTo);
+        if (!Number.isNaN(endMs)) {
+          const endDate = new Date(endMs);
+          endDate.setHours(23, 59, 59, 999);
+          dateRange.$lte = endDate;
         }
       }
       if (Object.keys(dateRange).length > 0) {
@@ -168,6 +158,31 @@ const getTickets = async (user, query = {}) => {
     const page = Math.max(1, Number(query.page) || 1);
     const limit = Math.min(50, Math.max(1, Number(query.limit) || 10));
     const skip = (page - 1) * limit;
+
+    if (searchTerm) {
+      const allMatched = await Ticket.find(filter)
+        .populate('customer', 'name email phone role')
+        .populate('assignedAgent', 'name email role')
+        .sort({ createdAt: -1 })
+        .lean();
+
+      const filteredTickets = allMatched.filter((t) =>
+        `${t.ticketNumber || ''} ${t.title || ''} ${t.bookingId || ''}`
+          .toLowerCase()
+          .includes(searchTerm)
+      );
+
+      const total = filteredTickets.length;
+      return {
+        tickets: filteredTickets.slice(skip, skip + limit),
+        pagination: {
+          page,
+          limit,
+          total,
+          pages: Math.ceil(total / limit) || 1,
+        },
+      };
+    }
 
     const [tickets, total] = await Promise.all([
       Ticket.find(filter)
