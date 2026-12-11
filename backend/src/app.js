@@ -80,6 +80,19 @@ app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 app.use(cookieParser());
 app.use(mongoSanitize());
 
+app.get(['/', '/api'], (_req, res) => {
+  res.status(200).json({
+    success: true,
+    service: 'BusCare AI Backend',
+    tagline: 'Smart Support. Safer Journeys.',
+    endpoints: {
+      health: '/api/health',
+      aiHealth: '/api/ai/health',
+      cacheStatus: '/api/cache/status',
+    },
+  });
+});
+
 // Health endpoint before general rate limiter
 app.get('/api/health', (_req, res) => {
   const dbStates = {
