@@ -1,7 +1,15 @@
 import axios from 'axios';
 
+const DEFAULT_LOCAL_API = 'http://localhost:5000/api';
+const DEFAULT_PROD_API = 'https://ai-bus-customer-support.onrender.com/api';
+
 const normalizeApiUrl = (rawUrl) => {
-  const base = (rawUrl || 'http://localhost:5000/api').trim().replace(/\/+$/, '');
+  const isLocalHost =
+    typeof window !== 'undefined' &&
+    ['localhost', '127.0.0.1'].includes(window.location.hostname);
+
+  const fallback = isLocalHost ? DEFAULT_LOCAL_API : DEFAULT_PROD_API;
+  const base = (rawUrl || fallback).trim().replace(/\/+$/, '');
   return base.endsWith('/api') ? base : `${base}/api`;
 };
 
